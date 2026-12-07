@@ -1013,4 +1013,9 @@ Lecturas de caché %@ · salida %@
 Tokens de la ejecución
 Las tareas nuevas con permiso de escritura se ejecutan sin aislamiento de archivos y usan la cola de escritura compartida.
 No hay servidor de retransmisión configurado.
+La red del Mac ha cambiado, por eso el acceso por Wi-Fi no se activó automáticamente. Actívalo manualmente si esta red es de confianza.
+Activa el acceso por Wi-Fi solo en una red de confianza. En una cafetería, oficina u hotel el código de acceso puede interceptarse y usarse para controlar tus agentes; allí usa la conexión por internet.
+¿Aprobar este teléfono?
+Aprobar teléfono
+Aprueba solo si la pantalla del teléfono muestra esta misma huella: %@. Si las huellas no coinciden, el servidor intermediario podría estar sustituyendo la clave: cierra esta ventana y pulsa «Rechazar».
 """#)

@@ -72,7 +72,7 @@ import WebKit
         let window = NSWindow(contentRect:frame,styleMask:[.borderless],backing:.buffered,defer:false)
         window.contentView = web
         window.orderFrontRegardless()
-        web.load(URLRequest(url:URL(string:"http://127.0.0.1:\(port)/?token=" + token)!))
+        web.load(URLRequest(url:URL(string:"http://127.0.0.1:\(port)/#token=" + token)!))
 
         try await wait(web,until:"document.querySelectorAll('.task').length",expected:4,what:"Доска не загрузилась")
         try await shoot(web,to:prefix + "-board.png")

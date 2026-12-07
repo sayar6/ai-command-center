@@ -1013,4 +1013,9 @@ Lectures du cache %@ · sortie %@
 Jetons utilisés pendant l’exécution
 Les nouvelles tâches autorisées à écrire s’exécutent sans bac à sable pour les fichiers et utilisent la file d’attente d’écriture commune.
 Aucun relais configuré.
+Le réseau du Mac a changé : l’accès Wi-Fi n’a donc pas été activé automatiquement. Active-le manuellement si ce réseau est de confiance.
+N’active l’accès Wi-Fi que sur un réseau de confiance. Dans un café, un bureau ou un hôtel, le code d’accès peut être intercepté et servir à contrôler tes agents ; utilise alors la connexion par internet.
+Approuver ce téléphone ?
+Approuver le téléphone
+N’approuve que si l’écran du téléphone affiche cette même empreinte : %@. Si les empreintes diffèrent, le serveur relais peut substituer la clé : ferme cette fenêtre et clique sur « Refuser ».
 """#)

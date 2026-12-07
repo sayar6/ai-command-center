@@ -1013,4 +1013,9 @@ Cached reads %@ · output %@
 Run token usage
 New tasks with write access run without a file sandbox and use the shared write queue.
 No relay configured.
+The Mac’s network has changed, so Wi-Fi access was not turned on automatically. Turn it on manually if this network is trusted.
+Turn on Wi-Fi access only on a trusted network. In a café, office or hotel the access code can be intercepted and used to control your agents — use the internet connection there.
+Approve this phone?
+Approve phone
+Approve only if the phone screen shows this same fingerprint: %@. If the fingerprints differ, the relay server may be substituting the key — close this window and click “Decline”.
 """#)

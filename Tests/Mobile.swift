@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import JavaScriptCore
 
 /// Проверка доступа с телефона: данные доски, переписка, поручение, подтверждение и остановка через HTTP.
@@ -108,6 +109,8 @@ import JavaScriptCore
 
         precondition(api.respond(to:MobileRequest(method:"GET",path:"/api/board")).status == 401)
         precondition(api.respond(to:MobileRequest(method:"GET",path:"/api/board",query:["token":"нет"])).status == 401)
+        precondition(api.respond(to:MobileRequest(method:"GET",path:"/api/board",query:["token":token])).status == 401,
+                     "Код в строке запроса не принимается: он оседает в журналах и заголовке Referer")
         precondition(api.respond(to:MobileRequest(method:"GET",path:"/api/cards/" + UUID().uuidString,
                                                   headers:["authorization":"Bearer " + token])).status == 404)
 
@@ -205,9 +208,20 @@ import JavaScriptCore
 
         let shell = try await fetch(base + "/")
         precondition(shell.code == 200 && String(decoding:shell.body,as:UTF8.self).contains("app.js"))
+        let page = String(decoding:MobileResponse.file(Data(),type:"text/html; charset=utf-8").bytes,as:UTF8.self)
+        precondition(page.contains("Content-Security-Policy: default-src 'none'") && page.contains("Referrer-Policy: no-referrer"))
+        precondition(!String(decoding:MobileResponse.json([:]).bytes,as:UTF8.self).contains("Content-Security-Policy"))
+        for local in ["10.1.2.3","172.20.0.1","192.168.1.5","127.0.0.1","169.254.3.4","100.100.1.1","::1","fe80::1","fd00::5","::ffff:192.168.0.2"] {
+            precondition(MobileNetwork.isLocal(.hostPort(host:.init(local),port:1)),"Локальный адрес отклонён: " + local)
+        }
+        for remote in ["8.8.8.8","172.32.0.1","100.128.0.1","2001:4860::8888","::ffff:8.8.8.8"] {
+            precondition(!MobileNetwork.isLocal(.hostPort(host:.init(remote),port:1)),"Публичный адрес принят: " + remote)
+        }
         let denied = try await fetch(base + "/api/board")
         precondition(denied.code == 401)
-        let board = try await fetch(base + "/api/board?token=" + token)
+        let queried = try await fetch(base + "/api/board?token=" + token)
+        precondition(queried.code == 401,"Код в строке запроса не принимается")
+        let board = try await fetch(base + "/api/board",token:token)
         precondition(board.code == 200)
         let payload = try require(try JSONSerialization.jsonObject(with:board.body) as? [String:Any],"Доска не разобрана")
         precondition((payload["cards"] as? [[String:Any]])?.first?["title"] as? String == "Задача по сети")

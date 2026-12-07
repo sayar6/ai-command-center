@@ -20,7 +20,11 @@ const state = {
 /* ---------- Подключение к Mac ---------- */
 
 function readToken() {
-    const asked = new URL(location.href).searchParams.get('token');
+    // The Mac puts the code after "#", so the browser never sends it to the network.
+    // Older links carried it as ?token=; they still open, and the code is removed from the address at once.
+    const url = new URL(location.href);
+    const fragment = String(url.hash || '').match(/^#(?:.*&)?token=([0-9a-f]+)/i);
+    const asked = (fragment && fragment[1]) || url.searchParams.get('token');
     if (asked) {
         localStorage.setItem(STORE_KEY, asked);
         history.replaceState({}, '', '/');
