@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Updated the relay WebSocket library to ws 8.23.1, which fixes a memory exhaustion issue (GHSA-37g9-w4hg-h9qr).
+
 ## 0.7.29 (build 52) · 2026-12-02
 
 - Added an anonymised interface screenshot to the README files.
