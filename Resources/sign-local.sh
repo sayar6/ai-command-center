@@ -5,6 +5,22 @@ name='Buro Local Application Signing'
 keychain="$HOME/Library/Keychains/login.keychain-db"
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
+if [[ "${1:-}" == "--remove" ]]; then
+    # The setup adds a code-signing root to the login keychain. Remove it once you stop building the app.
+    if ! security find-certificate -c "$name" -p "$keychain" > "$temp/public.pem" 2>/dev/null; then
+        echo "No \"$name\" certificate in the login keychain."
+        exit 0
+    fi
+    security remove-trusted-cert "$temp/public.pem" 2>/dev/null || true
+    while security delete-identity -c "$name" "$keychain" >/dev/null 2>&1; do :; done
+    while security delete-certificate -c "$name" "$keychain" >/dev/null 2>&1; do :; done
+    if security find-certificate -c "$name" "$keychain" >/dev/null 2>&1; then
+        echo "Could not remove \"$name\". Delete it in Keychain Access." >&2
+        exit 1
+    fi
+    echo "Removed \"$name\" and its trust setting. Apps signed with it will no longer pass verification."
+    exit 0
+fi
 if [[ "${1:-}" == "--setup" ]]; then
     if ! security find-certificate -c "$name" -p "$keychain" > "$temp/public.pem" 2>/dev/null; then
         cat > "$temp/cert.cnf" <<'CERT'

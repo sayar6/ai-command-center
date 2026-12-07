@@ -14,6 +14,12 @@ Resources/sign-local.sh --setup
 bash install.sh
 ```
 
+The signing setup adds a self-signed certificate that your Mac trusts for code signing. Anyone who obtains its private key could sign programs your Mac accepts, so remove it when you stop building the app:
+
+```sh
+Resources/sign-local.sh --remove
+```
+
 Install at least one supported CLI and sign in to your own account. Run the corresponding command below. Add a project, choose its folder, create a task and select an agent. Boards and conversations are stored on your Mac.
 
 **Codex CLI**
