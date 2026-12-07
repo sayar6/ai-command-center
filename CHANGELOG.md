@@ -7,6 +7,7 @@
 - Added `Resources/sign-local.sh --remove` to delete the local signing certificate and its trust setting.
 - Repository checks now build the Mac app with the Xcode 26 SDK, run the routing and phone bridge tests, run and audit the relay, and Dependabot watches npm, Docker and GitHub Actions.
 - Split the Codex argument list into steps so the app also compiles with the Swift toolchain shipped in older Xcode releases.
+- Added CodeQL code scanning for Swift, JavaScript and GitHub Actions workflows.
 
 ## 0.7.29 (build 52) · 2026-12-02
 
