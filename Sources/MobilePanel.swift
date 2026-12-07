@@ -36,6 +36,8 @@ struct MobileAccessPanel: View {
             if let issue = bridge.issue {
                 Text(issue).font(.callout).foregroundStyle(.orange)
             }
+            Text(L("Включай доступ по Wi-Fi только в доверенной сети. В кафе, офисе или гостинице код доступа можно перехватить и управлять агентами — там используй подключение через интернет."))
+                .font(.callout).foregroundStyle(.orange).fixedSize(horizontal:false,vertical:true)
             if let link {
                 HStack(alignment:.top,spacing:16) {
                     if let code = Self.qrCode(link) {
@@ -110,6 +112,7 @@ private struct RemoteMobilePanel: View {
     @ViewState private var address = ""
     @ViewState private var code = ""
     @ViewState private var revoke: RelayDevice?
+    @ViewState private var approving: RelayDevice?
 
     var body: some View {
         VStack(alignment:.leading,spacing:14) {
@@ -197,7 +200,7 @@ private struct RemoteMobilePanel: View {
                         }
                         Spacer()
                         if !device.approved && device.publicKey != nil {
-                            Button(L("Отпечаток совпадает")) { Task { await remote.approve(device) } }
+                            Button(L("Отпечаток совпадает")) { approving = device }
                                 .buttonStyle(SoftButton()).disabled(remote.busy)
                         }
                         Button(device.approved ? L("Отозвать") : L("Отклонить")) { revoke = device }
@@ -206,5 +209,14 @@ private struct RemoteMobilePanel: View {
                 }
             }
         }.frame(maxHeight:165)
+            // Ключ телефона приходит через сервер-посредник: подтверждение возможно только после явной сверки отпечатка.
+            .alert(L("Подтвердить этот телефон?"),isPresented:Binding(
+                get:{ approving != nil },set:{ if !$0 { approving = nil } }
+            ),presenting:approving) { device in
+                Button(L("Подтвердить телефон")) { Task { await remote.approve(device) } }
+                Button(L("Отмена"),role:.cancel) {}
+            } message: { device in
+                Text(device.displayName + "\n\n" + L("Подтверждай, только если на экране телефона показан этот же отпечаток: %@. Если отпечатки различаются, сервер-посредник может подменять ключ — закрой окно и нажми «Отклонить».",device.fingerprint ?? "—"))
+            }
     }
 }

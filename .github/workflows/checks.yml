@@ -1,0 +1,54 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  relay:
+    name: Relay and phone client
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install relay dependencies without install scripts
+        run: npm --prefix Relay ci --ignore-scripts --no-fund
+      - name: Audit relay dependencies
+        run: npm --prefix Relay audit --omit=dev --audit-level=high
+      - name: Relay tests
+        run: npm --prefix Relay test
+      - name: Phone client syntax
+        run: for file in Resources/Mobile/*.js; do node --check "$file"; done
+
+  mac:
+    name: Mac app
+    # Hosted arm64 macOS runners are often out of capacity; the Intel image builds the same sources.
+    runs-on: macos-15-intel
+    env:
+      # The app uses macOS 26 APIs (SpeechAnalyzer), which need the Xcode 26 SDK; the image defaults to Xcode 16.
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compile the application (unsigned)
+        run: |
+          swiftc --version
+          mkdir -p Build/ModuleCache
+          swiftc -swift-version 5 -target "$(uname -m)-apple-macos15.0" -enable-bare-slash-regex -parse-as-library \
+            -module-cache-path Build/ModuleCache Sources/*.swift -o Build/Buro
+      - name: Routing and phone bridge tests
+        run: |
+          sources=()
+          for path in Sources/*.swift; do [[ "$path" == Sources/BuroApp.swift ]] || sources+=("$path"); done
+          compile() {
+            local output=$1; shift
+            swiftc -swift-version 5 -target "$(uname -m)-apple-macos15.0" -enable-bare-slash-regex -parse-as-library \
+              -module-cache-path Build/ModuleCache "${sources[@]}" "$@" -o "Build/$output"
+          }
+          compile routing Tests/Routing.swift
+          Build/routing
+          compile mobile Tests/Mobile.swift
+          Build/mobile -appLanguage ru

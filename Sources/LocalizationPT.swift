@@ -1013,4 +1013,9 @@ Leituras do cache %@ · saída %@
 Tokens da execução
 As novas tarefas com permissão de escrita são executadas sem isolamento de arquivos e usam a fila de escrita compartilhada.
 Nenhum servidor de retransmissão configurado.
+A rede do Mac mudou, por isso o acesso por Wi-Fi não foi ativado automaticamente. Ative-o manualmente se esta rede for confiável.
+Ative o acesso por Wi-Fi apenas em uma rede confiável. Em um café, escritório ou hotel o código de acesso pode ser interceptado e usado para controlar seus agentes — nesses lugares use a conexão pela internet.
+Aprovar este telefone?
+Aprovar telefone
+Aprove somente se a tela do telefone mostrar esta mesma impressão digital: %@. Se forem diferentes, o servidor intermediário pode estar substituindo a chave — feche esta janela e clique em “Recusar”.
 """#)

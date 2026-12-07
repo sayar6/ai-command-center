@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Updated the relay WebSocket library to ws 8.23.1, which fixes a memory exhaustion issue (GHSA-37g9-w4hg-h9qr).
+- Wi-Fi access: the access code travels after “#” in the pairing link and is accepted only in the Authorization header; the bridge refuses connections from public addresses, sends a Content-Security-Policy and other security headers, and no longer starts by itself on a different network. Approving a phone for internet access now asks to compare fingerprints first.
+- Added `Resources/sign-local.sh --remove` to delete the local signing certificate and its trust setting.
+- Repository checks now build the Mac app with the Xcode 26 SDK, run the routing and phone bridge tests, run and audit the relay, and Dependabot watches npm, Docker and GitHub Actions.
+- Split the Codex argument list into steps so the app also compiles with the Swift toolchain shipped in older Xcode releases.
+
 ## 0.7.29 (build 52) · 2026-12-02
 
 - Added an anonymised interface screenshot to the README files.

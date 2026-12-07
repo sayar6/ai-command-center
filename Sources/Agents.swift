@@ -42,7 +42,15 @@ enum LocalCLI {
             let tier = speed.map { ["-c","service_tier=\"\($0.codexServiceTier)\""] } ?? []
             let media = images.flatMap { ["--image",$0.path] }
             let projectMCP = projectToolURL.map { ["-c","mcp_servers.\(ProjectToolSession.serverName).url=\"\($0.absoluteString)\""] } ?? []
-            return ["-a","never","exec"] + selection + reasoning + tier + media + projectMCP + ["--ignore-user-config","--ephemeral","--skip-git-repo-check","--sandbox",access.sandbox.rawValue,"--json","-"]
+            // Собрано по шагам: одно длинное выражение старые компиляторы Swift не успевают проверить по типам.
+            var arguments: [String] = ["-a","never","exec"]
+            arguments += selection
+            arguments += reasoning
+            arguments += tier
+            arguments += media
+            arguments += projectMCP
+            arguments += ["--ignore-user-config","--ephemeral","--skip-git-repo-check","--sandbox",access.sandbox.rawValue,"--json","-"]
+            return arguments
         }
         let reasoning = effort.map { ["--effort",$0.rawValue] } ?? []
         let projectMCP = projectToolURL.map { [ProjectToolSession.serverName:["type":"http","url":$0.absoluteString]] } ?? [:]

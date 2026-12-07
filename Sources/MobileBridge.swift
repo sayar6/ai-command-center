@@ -40,12 +40,11 @@ struct MobileRequest {
     private static func decode(_ value: String) -> String {
         value.replacingOccurrences(of:"+",with:" ").removingPercentEncoding ?? value
     }
-    /// Код доступа приходит заголовком, а при первом открытии ссылки — параметром адреса.
+    /// Код доступа принимается только заголовком: в ссылке он стоит после «#» и не уходит в строке запроса,
+    /// поэтому не оседает в журналах прокси, истории запросов и заголовке Referer.
     var credential: String? {
-        if let header = headers["authorization"], header.lowercased().hasPrefix("bearer ") {
-            return String(header.dropFirst(7)).trim
-        }
-        return query["token"]
+        guard let header = headers["authorization"], header.lowercased().hasPrefix("bearer ") else { return nil }
+        return String(header.dropFirst(7)).trim
     }
     var json: [String:Any] { (try? JSONSerialization.jsonObject(with:body)) as? [String:Any] ?? [:] }
 }
@@ -67,11 +66,16 @@ struct MobileResponse {
 
     private static let reasons = [200:"OK",201:"Created",202:"Accepted",400:"Bad Request",401:"Unauthorized",403:"Forbidden",
                                   404:"Not Found",405:"Method Not Allowed",409:"Conflict",413:"Payload Too Large",500:"Internal Server Error"]
+    /// Страница телефона грузит только свои файлы: внедрённый в ответ агента код не выполнится и не уйдёт наружу.
+    static let contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        + "img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     var bytes: Data {
         var head = "HTTP/1.1 \(status) \(Self.reasons[status] ?? "OK")\r\n"
         head += "Content-Type: \(type)\r\n"
         head += "Content-Length: \(body.count)\r\n"
         head += "Cache-Control: \(cacheable ? "max-age=600" : "no-store")\r\n"
+        head += "X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\n"
+        if type.hasPrefix("text/html") { head += "Content-Security-Policy: \(Self.contentSecurityPolicy)\r\n" }
         head += "Connection: close\r\n\r\n"
         return Data(head.utf8) + body
     }
@@ -155,6 +159,8 @@ final class MobileServer {
     func start() {
         listener.stateUpdateHandler = { [onState] state in DispatchQueue.main.async { onState(state) } }
         listener.newConnectionHandler = { [handler, queue, responseTimeout] connection in
+            // Мост рассчитан на домашнюю сеть: соединения с публичных адресов (проброшенный порт) отклоняются сразу.
+            guard MobileNetwork.isLocal(connection.endpoint) else { connection.cancel(); return }
             MobileExchange(connection:connection,queue:queue,responseTimeout:responseTimeout,handler:handler).start()
         }
         listener.start(queue:queue)
@@ -231,6 +237,33 @@ private final class MobileExchange {
 
 /// Адрес Mac в домашней сети: телефон открывает приложение по нему.
 enum MobileNetwork {
+    /// Петля, частные сети RFC 1918, link-local, CGNAT (Tailscale и подобные), IPv6 ULA и link-local.
+    static func isLocal(_ endpoint: NWEndpoint) -> Bool {
+        guard case .hostPort(let host,_) = endpoint else { return false }
+        switch host {
+        case .ipv4(let address): return isLocal(ipv4:[UInt8](address.rawValue))
+        case .ipv6(let address):
+            let bytes = [UInt8](address.rawValue)
+            guard bytes.count == 16 else { return false }
+            if bytes[0..<10].allSatisfy({ $0 == 0 }) && bytes[10] == 0xff && bytes[11] == 0xff {
+                return isLocal(ipv4:Array(bytes[12...]))
+            }
+            return bytes == [UInt8](repeating:0,count:15) + [1]
+                || bytes[0] & 0xfe == 0xfc
+                || (bytes[0] == 0xfe && bytes[1] & 0xc0 == 0x80)
+        default: return false
+        }
+    }
+    static func isLocal(ipv4 bytes: [UInt8]) -> Bool {
+        guard bytes.count == 4 else { return false }
+        switch (bytes[0],bytes[1]) {
+        case (10,_),(127,_),(192,168),(169,254): return true
+        case (172,let second): return (16...31).contains(second)
+        case (100,let second): return (64...127).contains(second)
+        default: return false
+        }
+    }
+
     static func localAddress() -> String? {
         var start: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&start) == 0, let first = start else { return nil }
@@ -257,6 +290,7 @@ enum MobileNetwork {
     static let defaultPort: UInt16 = 8765
     private enum Keys {
         static let enabled = "mobileBridgeEnabled"
+        static let network = "mobileBridgeNetwork"
         static let port = "mobileBridgePort"
     }
     @Published private(set) var running = false
@@ -280,7 +314,8 @@ enum MobileNetwork {
         guard let host = MobileNetwork.localAddress() else { return nil }
         return "http://\(host):\(port)"
     }
-    var pairingLink: String? { address.map { $0 + "/?token=" + token } }
+    /// Код стоит после «#»: браузер не отправляет эту часть на сервер, страница сама переносит код в хранилище.
+    var pairingLink: String? { address.map { $0 + "/#token=" + token } }
 
     /// Доска вызывает при открытии окна: мост получает текущее рабочее пространство и включается, если владелец это разрешил.
     func attach(store: Workspace, agents: Agents) {
@@ -289,7 +324,12 @@ enum MobileNetwork {
         self.agents = agents
         if token.isEmpty { token = MobilePairing.token(in:store.file.deletingLastPathComponent()) }
         guard !(running && same) else { return }
-        if running || enabled { start() }
+        if running { start() }
+        else if enabled {
+            // Обмен по Wi-Fi не зашифрован: при запуске мост сам включается только в той сети, где его включил владелец.
+            if let saved = defaults.string(forKey:Keys.network), saved == MobileNetwork.localAddress() { start() }
+            else { issue = L("Сеть Mac изменилась, поэтому доступ по Wi-Fi не включён автоматически. Включи его вручную, если эта сеть доверенная.") }
+        }
     }
     func setPort(_ value: UInt16) {
         guard value != port, (1024...65535).contains(value) else { return }
@@ -340,6 +380,7 @@ enum MobileNetwork {
             server.start()
             self.server = server
             defaults.set(true,forKey:Keys.enabled)
+            defaults.set(MobileNetwork.localAddress(),forKey:Keys.network)
         } catch {
             issue = error.localizedDescription
         }
