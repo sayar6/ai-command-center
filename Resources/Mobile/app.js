@@ -514,4 +514,11 @@ if (remote) {
     state.token = readToken();
     screen(state.token ? 'board' : 'pairing');
     if (state.token) restartPoll();
+    // A new #token= link opened in a tab that already shows the board changes only the fragment and does not reload.
+    if (typeof window.addEventListener === 'function') window.addEventListener('hashchange', () => {
+        if (!/(?:^#|&)token=/.test(String(location.hash || ''))) return;
+        state.token = readToken();
+        screen(state.token ? 'board' : 'pairing');
+        if (state.token) restartPoll();
+    });
 }

@@ -11,14 +11,19 @@ if [[ "${1:-}" == "--remove" ]]; then
         echo "No \"$name\" certificate in the login keychain."
         exit 0
     fi
-    security remove-trusted-cert "$temp/public.pem" 2>/dev/null || true
+    trust=removed
+    security remove-trusted-cert "$temp/public.pem" 2>/dev/null || trust=kept
     while security delete-identity -c "$name" "$keychain" >/dev/null 2>&1; do :; done
     while security delete-certificate -c "$name" "$keychain" >/dev/null 2>&1; do :; done
     if security find-certificate -c "$name" "$keychain" >/dev/null 2>&1; then
         echo "Could not remove \"$name\". Delete it in Keychain Access." >&2
         exit 1
     fi
-    echo "Removed \"$name\" and its trust setting. Apps signed with it will no longer pass verification."
+    if [[ $trust == kept ]]; then
+        echo "Removed \"$name\". Its trust setting was not found or could not be removed; check Keychain Access."
+    else
+        echo "Removed \"$name\" and its trust setting. Apps signed with it will no longer pass verification."
+    fi
     exit 0
 fi
 if [[ "${1:-}" == "--setup" ]]; then
