@@ -1,0 +1,77 @@
+name: CodeQL
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '17 4 * * 1'
+permissions:
+  contents: read
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: javascript-typescript
+            build-mode: none
+            runner: ubuntu-latest
+          - language: actions
+            build-mode: none
+            runner: ubuntu-latest
+          - language: swift
+            build-mode: manual
+            # Hosted arm64 macOS runners are often out of capacity; the Intel image builds the same sources.
+            runner: macos-15-intel
+    env:
+      # The app uses macOS 26 APIs, which need the Xcode 26 SDK; the image defaults to Xcode 16.
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-extended
+      - name: Build the Mac app for analysis
+        if: matrix.build-mode == 'manual'
+        run: |
+          mkdir -p Build/ModuleCache
+          swiftc -swift-version 5 -target "$(uname -m)-apple-macos15.0" -enable-bare-slash-regex -parse-as-library \
+            -module-cache-path Build/ModuleCache Sources/*.swift -o Build/Buro
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}
+          output: ${{ runner.temp }}/codeql-results
+      - name: Report analysis coverage
+        if: always()
+        shell: python3 {0}
+        env:
+          RESULTS: ${{ runner.temp }}/codeql-results
+        run: |
+          import collections, json, os, pathlib
+          for path in pathlib.Path(os.environ["RESULTS"]).glob("*.sarif"):
+              for run in json.loads(path.read_text())["runs"]:
+                  for metric in run.get("properties", {}).get("metricResults", []):
+                      print("metric", metric.get("ruleId"), metric.get("value"))
+                  counts = collections.Counter()
+                  for invocation in run.get("invocations", []):
+                      for note in invocation.get("toolExecutionNotifications", []):
+                          counts[note.get("descriptor", {}).get("id", "?"), note.get("level", "")] += 1
+                  for (rule, level), count in sorted(counts.items()):
+                      print("diagnostic", rule, level, count)
+                  print("results", len(run.get("results", [])))
+                  for result in run.get("results", []):
+                      location = (result.get("locations") or [{}])[0].get("physicalLocation", {})
+                      print("result", result.get("ruleId"), result.get("level", "warning"),
+                            location.get("artifactLocation", {}).get("uri"), location.get("region", {}).get("startLine"),
+                            "suppressed" if result.get("suppressions") else "", result.get("message", {}).get("text", "")[:160])
